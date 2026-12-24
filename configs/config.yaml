@@ -1,0 +1,63 @@
+paths:
+  figures: results/figures
+  tables: results/tables
+
+base_case:
+  spot: 100.0
+  strike: 100.0
+  maturity: 1.0
+  rate: 0.04
+  dividend: 0.01
+  volatility: 0.20
+
+trees:
+  steps: [11, 25, 51, 101, 201, 401, 801, 1601]
+  american_steps: 1001
+  boundary_steps: 2000
+
+simulation:
+  seed: 42
+  n_paths: 1000000
+  comparison_strikes: [80, 90, 100, 110, 120]
+  comparison_maturities: [0.25, 1.0, 2.0]
+  expected_return: 0.10
+  convergence_paths: [1024, 4096, 16384, 65536, 262144]
+  repetitions: 200
+  discretisation_steps: [2, 4, 8, 16, 32, 64]
+  discretisation_paths: 2000000
+  discretisation_batches: 20
+  asian_fixings: 12
+
+scenarios:
+  quotes: data/spy_quotes.csv
+  book:  # SPY options on 22 December 2026
+    spot: 728.70
+    rate: 0.0433
+    dividend: 0.0109
+    multiplier: 100
+    volatility_shock:
+      reference_days: 30
+      floor: 0.03
+  quantities:
+    SPY270219P00690000: -20
+    SPY270219C00750000: -20
+    SPY270617P00640000: 10
+    SPY270617C00800000: 10
+    SPY271217P00720000: 5
+  protection:
+    SPY270219P00630000: 20
+    SPY270219C00790000: 20
+  grid:
+    spot: [-0.30, -0.25, -0.20, -0.15, -0.10, -0.05, 0.0, 0.05, 0.10, 0.15]
+    volatility: [-0.05, 0.0, 0.05, 0.10, 0.20, 0.30, 0.40]
+  history:
+    snapshot: data/market_moves.csv
+    start: "2008-01-01"
+    end: "2026-12-22"  # not included
+  episodes:
+    Lehman (Sep. 2008): ["2008-09-12", "2008-10-10"]
+    US downgrade (Jul. 2011): ["2011-07-22", "2011-08-08"]
+    China devaluation (Aug. 2015): ["2015-08-17", "2015-08-24"]
+    Volmageddon (Feb. 2018): ["2018-02-01", "2018-02-05"]
+    COVID-19 (Mar. 2020): ["2020-02-19", "2020-03-16"]
+    Tariffs (Apr. 2025): ["2025-04-02", "2025-04-08"]
