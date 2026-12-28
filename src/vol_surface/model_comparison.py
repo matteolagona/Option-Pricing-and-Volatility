@@ -1,7 +1,6 @@
 import argparse
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Callable
 
 import numpy as np
@@ -9,13 +8,15 @@ import pandas as pd
 from scipy.optimize import least_squares
 from scipy.special import ndtr
 
-from src.CEV import cev_implied_vol
-from src.Heston import HestonParams, heston_implied_vol
-from src.SABR import sabr_implied_vol
+from option_pricing.config import load_config, resolve_path
+from vol_surface.cev import cev_implied_vol
+from vol_surface.heston import HestonParams, heston_implied_vol
+from vol_surface.sabr import sabr_implied_vol
 
-ROOT = Path(__file__).resolve().parents[1]
-PANEL_PATH = ROOT / "src" / "historical_options.csv"
-RESULTS_DIR = ROOT / "results"
+PANEL_PATH = resolve_path("data/spy_option_history.csv")
+TABLES = resolve_path(load_config()["paths"]["tables"])
+ERRORS_PATH = TABLES / "model_comparison_errors.parquet"
+PARAMETERS_PATH = TABLES / "model_comparison_parameters.csv"
 
 SABR_BETA = 1.0
 SLICE_KAPPA = 2.0
@@ -210,9 +211,9 @@ def main():
 
     panel = pd.read_csv(PANEL_PATH, parse_dates=["date", "expiration_date"])
     errors, params = run_comparison(panel, workers=args.workers)
-    RESULTS_DIR.mkdir(exist_ok=True)
-    errors.to_parquet(RESULTS_DIR / "comparison_errors.parquet", index=False)
-    params.to_csv(RESULTS_DIR / "comparison_parameters.csv", index=False)
+    TABLES.mkdir(parents=True, exist_ok=True)
+    errors.to_parquet(ERRORS_PATH, index=False)
+    params.to_csv(PARAMETERS_PATH, index=False)
     print(errors.groupby(["scope", "model"])["vol_error"].agg(lambda e: np.sqrt((e**2).mean())))
 
 

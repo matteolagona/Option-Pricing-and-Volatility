@@ -1,7 +1,7 @@
 import numpy as np
 from scipy.stats import ncx2, norm
 
-from src.implied_vol import implied_vol_from_forward
+from vol_surface.implied_vol import implied_vol_from_forward
 
 
 def cev_price(F, K, T, sigma, beta, is_call):

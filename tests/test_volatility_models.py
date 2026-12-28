@@ -1,11 +1,13 @@
 import numpy as np
+import pandas as pd
 import pytest
 from scipy.integrate import quad
 
-from src.CEV import cev_implied_vol, cev_price
-from src.Heston import HestonParams, heston_call_price, heston_implied_vol, heston_log_cf
-from src.SABR import sabr_implied_vol
-from src.implied_vol import implied_vol_from_forward
+from vol_surface.cev import cev_implied_vol, cev_price
+from vol_surface.heston import HestonParams, heston_call_price, heston_implied_vol, heston_log_cf
+from vol_surface.sabr import sabr_implied_vol
+from option_pricing.config import resolve_path
+from vol_surface.implied_vol import implied_vol_from_forward, implied_volatility
 
 STRIKES = np.array([70.0, 85.0, 95.0, 100.0, 105.0, 115.0, 130.0])
 HESTON = HestonParams(v0=0.04, kappa=1.5, theta=0.06, xi=0.7, rho=-0.7)
@@ -104,3 +106,16 @@ def test_sabr_accepts_a_strike_equal_to_the_forward():
     vols = sabr_implied_vol(100.0, STRIKES, 0.25, 0.2, 1.0, -0.6, 1.5)
     neighbours = sabr_implied_vol(100.0, np.array([99.999, 100.001]), 0.25, 0.2, 1.0, -0.6, 1.5)
     assert vols[3] == pytest.approx(neighbours.mean(), abs=1e-6)
+
+
+def test_stored_volatilities_reprice_the_quotes():
+    chain = pd.read_csv(resolve_path("data/spy_option_chain.csv")).iloc[::20]
+    vols = [
+        implied_volatility(row.mid, row.spot_price, row.strike, row.T, row.r, row.options_type, row.implied_div_yld)
+        for row in chain.itertuples()
+    ]
+    np.testing.assert_allclose(vols, chain["impliedVolatility"], atol=1e-7)
+
+
+def test_price_below_the_intrinsic_value_has_no_volatility():
+    assert np.isnan(implied_volatility(5.0, 100.0, 90.0, 0.5, 0.0))

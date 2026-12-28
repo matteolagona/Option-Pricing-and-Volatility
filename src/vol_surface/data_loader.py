@@ -1,14 +1,13 @@
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
 import yfinance as yf
 
-from src.implied_vol import implied_volatility
+from option_pricing.config import resolve_path
+from vol_surface.implied_vol import implied_volatility
 
 TICKER = "SPY"
 RATE_TICKER = "^IRX"
-OUTPUT_PATH = Path(__file__).resolve().parent / "options_data.csv"
+CHAIN_PATH = resolve_path("data/spy_option_chain.csv")
 
 MAX_REL_SPREAD = 0.20
 MIN_T, MAX_T = 7 / 365.0, 2.0
@@ -126,7 +125,7 @@ def main():
 
     df = df.sort_values(["expiration_date", "strike"])
     df.insert(0, "snapshot_date", today)
-    df.to_csv(OUTPUT_PATH, index=False)
+    df.to_csv(CHAIN_PATH, index=False)
     print(f"Final dataset contains {len(df)} options across {df['expiration_date'].nunique()} expirations.")
 
 

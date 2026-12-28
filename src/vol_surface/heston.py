@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.stats import norm
 
-from src.implied_vol import implied_vol_from_forward
+from vol_surface.implied_vol import implied_vol_from_forward
 
 
 @dataclass

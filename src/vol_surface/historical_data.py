@@ -1,20 +1,20 @@
 import argparse
 import time
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import requests
 import yfinance as yf
 
-from src.data_loader import MAX_ABS_LOG_MONEYNESS, MAX_REL_SPREAD, MIN_IV, MAX_IV, parity_forward
-from src.implied_vol import implied_volatility
+from option_pricing.config import resolve_path
+from vol_surface.data_loader import MAX_ABS_LOG_MONEYNESS, MAX_REL_SPREAD, MIN_IV, MAX_IV, parity_forward
+from vol_surface.implied_vol import implied_volatility
 
 API_URL = "https://www.dolthub.com/api/v1alpha1/post-no-preference/options/master"
 TICKER = "SPY"
 RATE_TICKER = "^IRX"
-OUTPUT_PATH = Path(__file__).resolve().parent / "historical_options.csv"
+PANEL_PATH = resolve_path("data/spy_option_history.csv")
 
 FIRST_DATE = "2019-10-02"
 LAST_DATE = "2026-12-16"
@@ -129,7 +129,7 @@ def main():
     print(f"Raw quotes: {len(raw)} on {raw['date'].nunique()} of {len(dates)} Wednesdays")
 
     panel = build_panel(raw, download_market_series(args.start, args.end))
-    panel.to_csv(OUTPUT_PATH, index=False, float_format="%.6f")
+    panel.to_csv(PANEL_PATH, index=False, float_format="%.6f")
     print(f"Final panel: {len(panel)} options on {panel['date'].nunique()} dates")
 
 
