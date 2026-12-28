@@ -1,10 +1,10 @@
 # Methodology
 
-This document contains the formulas implemented in `src/option_pricing/`. The notebooks refer to it instead of repeating the derivations. The references are at the end of the [README](README.md).
+This document contains the formulas implemented in `src/option_pricing/` and `src/vol_surface/`. The notebooks refer to it instead of repeating the derivations. The references are at the end of the [README](README.md).
 
 ## 1. Assumptions and Notation
 
-The stock price $S_t$ follows a Geometric Brownian Motion with constant volatility $\sigma$. The risk-free rate $r$ and the dividend yield $q$ are constant and continuously compounded. Under the risk-neutral measure we have:
+In section 2 – 4 the stock price $S_t$ follows a Geometric Brownian Motion with constant volatility $\sigma$, which is the assumption that section 5 removes. The risk-free rate $r$ and the dividend yield $q$ are constant and continuously compounded. Under the risk-neutral measure we have:
 
 ```math
 dS_t = (r - q) S_t \, dt + \sigma S_t \, dW_t, \qquad S_T = S_0 \exp\left( \left( r - q - \frac{\sigma^2}{2} \right) T + \sigma W_T \right)
@@ -129,9 +129,87 @@ Table 2: Estimators of the Greeks, to be averaged over the paths.
 
 The gamma in the pathwise column is a combination of the two methods, since the derivative of the payoff is not continuous. The bump method uses central differences with a change of 1% of the spot, one point of volatility and 0.1 points of the rate.
 
-## 5. Scenario Analysis
+## 5. Volatility Surface
 
-### 5.1 Full valuation
+### 5.1 Coordinates and forward price
+
+The surface is described by the log-moneyness and by the total variance of each option:
+
+```math
+k = \ln\left( \frac{K}{F} \right), \qquad w = \sigma_{imp}^2 T
+```
+
+The forward price $F$ of each maturity is the median over the strikes within 3% of the spot price of the one given by the put-call parity, and the dividend yield $q$ is the one implied by it:
+
+```math
+F = K + e^{rT} (C - P), \qquad q = r - \frac{\ln(F / S_0)}{T}
+```
+
+### 5.2 SVI
+
+The raw parameterisation (Gatheral, J. 2004) describes the total variance of a single maturity with five parameters:
+
+```math
+w(k) = a + b \left( \rho (k - m) + \sqrt{(k - m)^2 + \sigma^2} \right)
+```
+
+In the calibration $b$ is at most 1, given that the slope of the total variance in the wings cannot be above 2 (Lee, R. W. 2004).
+
+### 5.3 SABR
+
+The forward price and its volatility follow:
+
+```math
+dF_t = \alpha_t F_t^\beta \, dW_t^1, \qquad d\alpha_t = \nu \alpha_t \, dW_t^2, \qquad d\langle W^1, W^2 \rangle_t = \rho \, dt
+```
+
+We use the approximation of the implied volatility of Hagan (Hagan, P. S. 2002), which is written in full in notebook 07, with $\beta = 1$.
+
+### 5.4 CEV
+
+```math
+dF_t = \sigma F_0 \left( \frac{F_t}{F_0} \right)^\beta dW_t
+```
+
+For $\beta < 1$ the undiscounted call is (Schroder, M. 1989):
+
+```math
+C = F_0 \left[ 1 - \chi^2(a; \, b + 2, \, c) \right] - K \chi^2(c; \, b, \, a)
+```
+
+```math
+a = \frac{(K / F_0)^{2 (1 - \beta)}}{(1 - \beta)^2 \sigma^2 T}, \qquad b = \frac{1}{1 - \beta}, \qquad c = \frac{1}{(1 - \beta)^2 \sigma^2 T}
+```
+
+where $`\chi^2(x; \, n, \, \lambda)`$ is the noncentral distribution function with $n$ degrees of freedom and noncentrality $\lambda$.
+
+### 5.5 Heston
+
+```math
+dF_t = \sqrt{v_t} F_t \, dW_t^1, \qquad dv_t = \kappa (\theta - v_t) \, dt + \xi \sqrt{v_t} \, dW_t^2
+```
+
+The price is an integral of the characteristic function $\phi$ of $`\ln(F_T / F_0)`$ (Lewis, A. L. 2001):
+
+```math
+C = F_0 - \frac{\sqrt{F_0 K}}{\pi} \int_0^\infty \mathrm{Re} \left[ e^{-iuk} \phi\left( u - \frac{i}{2} \right) \right] \frac{du}{u^2 + \frac{1}{4}}
+```
+
+The version of $\phi$ is the one without discontinuities for long maturities (Albrecher, H. 2007). The integral of the Black-Scholes model, whose value is known, is subtracted in order to make the numerical integration more accurate.
+
+### 5.6 Calibration and tests
+
+All the models are fitted by least squares with equal weights and bounds on the parameters, SVI on the total variance and the others on the implied volatility. In the "slice" case each maturity has its own parameters, and Heston has $\kappa = 2$ and $\theta = v_0$ since a single maturity cannot identify all of its five parameters. In the "surface" case there is a single set for all the maturities of the day. The models are compared on the difference between their RMSE on each date, whose mean is tested with the standard errors of Newey and West with 8 lags:
+
+```math
+t = \frac{\bar{x}}{\sqrt{\hat{V} / n}}, \qquad \hat{V} = \hat\gamma_0 + 2 \sum_{l=1}^{8} \left( 1 - \frac{l}{9} \right) \hat\gamma_l
+```
+
+where $`\hat\gamma_l`$ is the autocovariance of the differences at lag $l$.
+
+## 6. Scenario Analysis
+
+### 6.1 Full valuation
 
 A scenario is a change of the spot, of the volatility and of the rate together with a number of days. Every option is priced again with the new parameters and the remaining maturity, and the profit or loss is the difference with the initial value. Each option keeps its own implied volatility $\sigma_i$, which moves with the shock $x$ on the 30-day volatility as:
 
@@ -141,7 +219,7 @@ A scenario is a change of the spot, of the volatility and of the rate together w
 
 The square root is a common rule for the fact that the long maturities react less, and not an estimate. It can be disabled by setting `reference_days` to `null` in the configuration.
 
-### 5.2 P&L explained by the Greeks
+### 6.2 P&L explained by the Greeks
 
 ```math
 \Delta V \approx \sum_i \left( \Delta_i \, dS + \frac{1}{2} \Gamma_i \, dS^2 + \mathcal{V}_i \, d\sigma_i + \Theta_i \, dt + \rho_i \, dr + \text{Vanna}_i \, dS \, d\sigma_i + \frac{1}{2} \text{Volga}_i \, d\sigma_i^2 \right)
